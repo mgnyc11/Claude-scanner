@@ -1,0 +1,42 @@
+steps:
+  # Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/stock-scanner'
+      - '.'
+
+  # Push to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'gcr.io/$PROJECT_ID/stock-scanner'
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'stock-scanner'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/stock-scanner'
+      - '--region'
+      - 'us-east1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--memory'
+      - '2Gi'
+      - '--timeout'
+      - '900'
+      - '--set-env-vars'
+      - 'DEPLOY_ENV=cloud,GCS_BUCKET=${_GCS_BUCKET},TIINGO_API_KEY=${_TIINGO_API_KEY}'
+
+substitutions:
+  _GCS_BUCKET: stock-scanner-data
+  _TIINGO_API_KEY: ''
+
+images:
+  - 'gcr.io/$PROJECT_ID/stock-scanner'

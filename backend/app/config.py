@@ -9,6 +9,12 @@ class Settings(BaseSettings):
     tiingo_api_key: str = os.getenv("TIINGO_API_KEY", "")
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./scanner.db")
 
+    # Deployment: "local" or "cloud" (Cloud Run)
+    deploy_env: str = os.getenv("DEPLOY_ENV", "local")
+
+    # GCS bucket for persisting scan results on Cloud Run
+    gcs_bucket: str = os.getenv("GCS_BUCKET", "stock-scanner-data")
+
     # Scanner parameters
     scan_hour: int = int(os.getenv("SCAN_HOUR", "8"))
     scan_minute: int = int(os.getenv("SCAN_MINUTE", "0"))
@@ -24,6 +30,10 @@ class Settings(BaseSettings):
     tiingo_eod_url: str = "https://api.tiingo.com/tiingo/daily"
     tiingo_fundamentals_url: str = "https://api.tiingo.com/tiingo/fundamentals"
     tiingo_iex_url: str = "https://api.tiingo.com/iex"
+
+    @property
+    def is_cloud(self) -> bool:
+        return self.deploy_env == "cloud"
 
     class Config:
         env_file = ".env"

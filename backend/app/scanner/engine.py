@@ -31,17 +31,36 @@ from .ranking import build_scan_result, rank_and_select_top
 
 logger = logging.getLogger(__name__)
 
-# Store latest scan results in memory (also persisted to DB)
+# Store latest scan results in memory (persisted to GCS on Cloud Run)
 _latest_results: list[ScanResult] = []
 _last_scan_time: datetime | None = None
+_loaded_from_gcs: bool = False
 
 
 def get_latest_results() -> list[ScanResult]:
+    global _loaded_from_gcs
+    # On Cloud Run, load from GCS if memory is empty (fresh container)
+    if not _latest_results and not _loaded_from_gcs and settings.is_cloud:
+        _load_from_gcs()
     return _latest_results
 
 
 def get_last_scan_time() -> datetime | None:
+    global _loaded_from_gcs
+    if _last_scan_time is None and not _loaded_from_gcs and settings.is_cloud:
+        _load_from_gcs()
     return _last_scan_time
+
+
+def _load_from_gcs():
+    """Load cached results from GCS on cold start."""
+    global _latest_results, _last_scan_time, _loaded_from_gcs
+    _loaded_from_gcs = True
+    try:
+        from ..services.storage import load_results_from_gcs
+        _latest_results, _last_scan_time = load_results_from_gcs()
+    except Exception as e:
+        logger.warning(f"Could not load from GCS: {e}")
 
 
 async def run_full_scan() -> list[ScanResult]:
@@ -233,6 +252,14 @@ async def run_full_scan() -> list[ScanResult]:
 
         _latest_results = top_results
         _last_scan_time = datetime.now()
+
+        # Persist to GCS on Cloud Run
+        if settings.is_cloud:
+            try:
+                from ..services.storage import save_results_to_gcs
+                save_results_to_gcs(top_results, _last_scan_time)
+            except Exception as e:
+                logger.error(f"Failed to persist to GCS: {e}")
 
         actionable = [r for r in top_results if r.category == "actionable"]
         watchlist = [r for r in top_results if r.category == "watchlist"]

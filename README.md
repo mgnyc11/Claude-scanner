@@ -58,6 +58,56 @@ npm run dev
 
 The dashboard runs at `http://localhost:3000` and proxies API calls to the backend.
 
+## Deploy to Google Cloud Run
+
+One script sets up everything: Cloud Run, Cloud Storage, and Cloud Scheduler.
+
+### Prerequisites
+
+- [Google Cloud SDK](https://cloud.google.com/sdk/install) installed and authenticated (`gcloud auth login`)
+- A GCP project (create one at [console.cloud.google.com](https://console.cloud.google.com))
+- Your Tiingo API key
+
+### Deploy
+
+```bash
+# Option A: Interactive (prompts for project ID and API key)
+./deploy.sh
+
+# Option B: Environment variables
+GCP_PROJECT_ID=my-project TIINGO_API_KEY=your_key ./deploy.sh
+```
+
+The script will:
+1. Enable Cloud Build, Cloud Run, Storage, and Scheduler APIs
+2. Create a GCS bucket for persisting scan results
+3. Build a Docker image (React frontend + Python backend)
+4. Deploy to Cloud Run (2 GB memory, 15 min timeout)
+5. Create a Cloud Scheduler job for **8:00 AM ET, Mon-Fri**
+
+After deployment, you'll get a URL like `https://stock-scanner-xxxxx-ue.a.run.app`.
+
+### Architecture on Cloud Run
+
+| Component | Local | Cloud Run |
+|-----------|-------|-----------|
+| Scheduler | APScheduler (in-process) | Cloud Scheduler (HTTP cron) |
+| Storage | In-memory | Google Cloud Storage (JSON) |
+| Frontend | Vite dev server | Built static files served by FastAPI |
+
+### Estimated Cost
+
+- **Cloud Run**: ~$0-5/month (scales to zero, only charges during scans + requests)
+- **Cloud Storage**: < $0.01/month (a few KB of JSON per day)
+- **Cloud Scheduler**: Free (up to 3 jobs free)
+
+### Redeploy After Changes
+
+```bash
+gcloud builds submit --tag gcr.io/YOUR_PROJECT/stock-scanner .
+gcloud run deploy stock-scanner --image gcr.io/YOUR_PROJECT/stock-scanner --region us-east1
+```
+
 ## API Endpoints
 
 | Endpoint | Method | Description |
